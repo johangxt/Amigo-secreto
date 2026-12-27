@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amigo secreto</title>
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: #14453d; color: #fff; font-family: Nunito, sans-serif; padding: 32px 18px; }
+  main { max-width: 440px; margin: auto; text-align: center; }
+  h1 { font: 3.2rem/1 "Gochi Hand", cursive; margin: 0 0 8px; }
+  #lista { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; }
+  button { font: 1.45rem "Gochi Hand", cursive; border: 0; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #ffd166; outline-offset: 3px; }
+  .etiqueta { background: #f7d9a8; color: #3b2313; padding: 16px 10px 16px 26px; position: relative;
+    clip-path: polygon(14% 0, 100% 0, 100% 100%, 14% 100%, 0 50%); }
+  .etiqueta::before { content: ""; position: absolute; left: 12px; top: calc(50% - 4px); width: 8px; height: 8px; border-radius: 50%; background: #14453d; }
+  .etiqueta:disabled { opacity: .35; text-decoration: line-through; cursor: default; }
+  dialog { border: 0; border-top: 14px solid #d7263d; border-radius: 16px; padding: 28px 22px; width: min(90vw, 360px); text-align: center; color: #222; }
+  dialog::backdrop { background: rgba(0,0,0,.75); }
+  dialog p { margin: 0 0 16px; }
+  #resultado { font: 3rem "Gochi Hand", cursive; color: #d7263d; }
+  .accion { background: #d7263d; color: #fff; padding: 10px 22px; border-radius: 30px; margin: 4px; }
+  .suave { background: #e8e8e8; color: #222; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Amigo secreto</h1>
+  <p id="estado">Cargando nombres…</p>
+  <div id="lista"></div>
+</main>
+<dialog id="modal">
+  <p id="texto"></p>
+  <p id="resultado"></p>
+  <button class="accion" id="si">Sí, soy yo</button>
+  <button class="accion suave" id="no">Volver</button>
+</dialog>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let elegido;
+
+  async function cargar() {
+    try {
+      const r = await fetch("/api/sorteo");
+      const { nombres } = await r.json();
+      $("lista").replaceChildren(...nombres.map(({ nombre, visto }) => {
+        const b = document.createElement("button");
+        b.className = "etiqueta";
+        b.textContent = nombre;
+        b.disabled = visto;
+        b.onclick = () => confirmar(nombre);
+        return b;
+      }));
+      $("estado").textContent = "Toca tu nombre. Solo se puede abrir una vez.";
+    } catch {
+      $("estado").textContent = "No se pudo cargar. Recarga la página.";
+    }
+  }
+
+  function confirmar(nombre) {
+    elegido = nombre;
+    $("texto").textContent = `¿Eres ${nombre}? Vas a ver tu resultado una sola vez, que nadie más mire.`;
+    $("resultado").textContent = "";
+    $("si").hidden = false;
+    $("si").disabled = false;
+    $("no").textContent = "Volver";
+    $("modal").showModal();
+  }
+
+  $("si").onclick = async () => {
+    $("si").disabled = true;
+    try {
+      const r = await fetch("/api/sorteo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nombre: elegido }),
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error);
+      $("texto").textContent = "Te toca darle regalo a:";
+      $("resultado").textContent = data.regalaA;
+      $("si").hidden = true;
+      $("no").textContent = "Ya lo vi, ocultar";
+    } catch (e) {
+      $("texto").textContent = e.message || "Algo falló. Intenta de nuevo.";
+      $("si").disabled = false;
+    }
+  };
+
+  $("no").onclick = () => $("modal").close();
+  $("modal").onclose = () => { $("resultado").textContent = ""; cargar(); };
+  cargar();
+</script>
+</body>
+</html>
