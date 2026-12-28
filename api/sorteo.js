@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 
 const NOMBRES = [
   "Abuelita", "Abuelito", "Tía Mona", "Tía Johanna", "Emmanuel", "Celeste",
-  "Aleja", "Sebas", "Wilson", "Edison", "Gabriela", "Julio",
+  "Aleja", "Sebas", "Wilson", "Edison", "Gabriela",
 ];
 
 const URL_DB = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
@@ -33,7 +33,7 @@ export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   try {
     if (req.method === "GET") {
-      const vistos = await redis("SMEMBERS", "amigo:vistos");
+      const vistos = await redis("SMEMBERS", "amigo:vistos2");
       return res.status(200).json({
         nombres: NOMBRES.map((nombre) => ({ nombre, visto: vistos.includes(nombre) })),
       });
@@ -43,11 +43,11 @@ export default async function handler(req, res) {
       if (!NOMBRES.includes(nombre)) return res.status(400).json({ error: "Ese nombre no está en la lista." });
 
       // NX: el sorteo se crea una sola vez
-      await redis("SET", "amigo:sorteo", JSON.stringify(sortear()), "NX");
-      const sorteo = JSON.parse(await redis("GET", "amigo:sorteo"));
+      await redis("SET", "amigo:sorteo2", JSON.stringify(sortear()), "NX");
+      const sorteo = JSON.parse(await redis("GET", "amigo:sorteo2"));
 
       // SADD devuelve 1 solo la primera vez que se abre este nombre
-      const primera = await redis("SADD", "amigo:vistos", nombre);
+      const primera = await redis("SADD", "amigo:vistos2", nombre);
       if (primera !== 1) return res.status(409).json({ error: "Ese nombre ya fue abierto." });
 
       return res.status(200).json({ regalaA: sorteo[nombre] });
